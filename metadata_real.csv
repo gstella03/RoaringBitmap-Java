@@ -1,0 +1,5 @@
+zipPath,Cardinalità,Min,Max,Range,Densità_%,Avg_Gap
+datasets/census1881.zip,988653,2,4277805,4277804,23.1112,4.33
+datasets/wikileaks-noquotes.zip,242540,176,1353178,1353003,17.9261,5.58
+datasets/weather_sept_85.zip,1015367,0,1015366,1015367,100.0,1.0
+datasets/census-income.zip,199523,0,199522,199523,100.0,1.0

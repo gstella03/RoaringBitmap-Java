@@ -57,6 +57,7 @@ public class SyntheticRoaringBenchmark {
         for (int v : data2) { myRoaring2.add(v); officialRoaring2.add(v); javaBitSet2.set(v); wahBitmap2.set(v); conBitmap2.add(v);}
 
         myRoaring1.runOptimize(); myRoaring2.runOptimize();
+    
     }
 
     /* ===================== TEST DI UNIONE (OR) ===================== */

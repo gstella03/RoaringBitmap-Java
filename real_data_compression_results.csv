@@ -1,5 +1,0 @@
-dataset,cardinality,bitset_bitsPerItem,roaring_my_bitsPerItem,roaring_official_bitsPerItem,wah_bitsPerItem
-census1881,988653,8.485,4.371,4.368,4.265
-wikileaks-noquotes,242540,6.485,4.809,5.666,5.361
-weather_sept_85,1015367,1.033,0.001,1.033,0.000
-census-income,199523,1.314,0.001,1.220,0.001

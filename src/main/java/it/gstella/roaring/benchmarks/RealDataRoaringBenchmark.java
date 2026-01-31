@@ -80,8 +80,6 @@ public class RealDataRoaringBenchmark {
 
                 // Ottimizzazione RLE fondamentale per i risultati del paper
                 m.runOptimize();
-                o.runOptimize();
-                o.trim();
 
                 myBitmaps.add(m);
                 officialBitmaps.add(o);
@@ -90,18 +88,16 @@ public class RealDataRoaringBenchmark {
                 conciseBitmaps.add(c);
             }
         }
-        // Metodologia Paper: Campionamento stratificato di 100 coppie [cite: 343, 345]
         Random rand = new Random(42);
         int totalAvailable = myBitmaps.size();
         for (int i = 0; i < 100; i++) {
             testPairs.add(new int[]{rand.nextInt(totalAvailable), rand.nextInt(totalAvailable)});
         }
 
-        // Stampa le statistiche di compressione prima di iniziare i test di velocità
-        printSizeStatistics();
+        SizeStatistics();
     }
 
-    private void printSizeStatistics() {
+    private void SizeStatistics() {
         
         double totalBitsMy = 0, totalBitsOfficial = 0, totalBitsBS = 0, totalBitsWAH = 0, totalBitsConcise = 0;
         long totalElements = 0;
@@ -112,51 +108,37 @@ public class RealDataRoaringBenchmark {
             
             totalElements += cardinality;
 
-            // 1. Official Roaring: metodo nativo
             totalBitsOfficial += officialBitmaps.get(i).getSizeInBytes() * 8.0;
-
-            // 2. WAH (EWAH): metodo nativo
             totalBitsWAH += wahBitmaps.get(i).sizeInBytes() * 8.0;
-
-            // 3. Java BitSet: dimensione dell'array interno (capacità allocata)
-            // Il paper nota che BitSet è meno efficiente perché raddoppia l'array [cite: 1, 224]
             totalBitsBS += bitSets.get(i).size(); 
-
-            // 4. Tuo Roaring: assumendo che tu abbia implementato getSizeInBytes()
-            // Se non lo hai, vedi la nota sotto su come calcolarlo.
             totalBitsMy += myBitmaps.get(i).getSerializedSizeInBytes() * 8.0;
-
-            // 5. ConciseSet: metodo nativo
             totalBitsConcise += conciseBitmaps.get(i).getWords().length * 4 * 8.0;
         }
 
-       double myResult = totalBitsMy / totalElements;
-    double offResult = totalBitsOfficial / totalElements;
-    double bsResult = totalBitsBS / totalElements;
-    double wahResult = totalBitsWAH / totalElements;
-    double conResult = totalBitsConcise / totalElements;
+        double myResult = totalBitsMy / totalElements;
+        double offResult = totalBitsOfficial / totalElements;
+        double bsResult = totalBitsBS / totalElements;
+        double wahResult = totalBitsWAH / totalElements;
+        double conResult = totalBitsConcise / totalElements;
 
-    // Stampa a video come prima
-    System.out.printf("My Roaring: %.2f bits/item\n", myResult);
-    // ... ecc ...
-
-    // Salva su file CSV
-    saveSizeToCSV(this.zipPath, myResult, offResult, bsResult, wahResult, conResult);    
-}
-    private void saveSizeToCSV(String zipPath, double myR, double offR, double bs, double wah, double con) {
-    try (FileWriter fw = new FileWriter("compression_results_real.csv", true)) {
-        File f = new File("compression_results_real.csv");
-        // Scrive l'intestazione solo se il file è nuovo
-        if (f.length() == 0) {
-            fw.write("dataset,my_roaring,official_roaring,bitset,wah,concise\n");
-        }
-        String line = String.format(Locale.US, "%s,%.2f,%.2f,%.2f,%.2f,%.2f\n", 
-                                    zipPath, myR, offR, bs, wah, con);
-        fw.write(line);
-    } catch (IOException e) {
-        e.printStackTrace();
+        saveSizeToCSV(this.zipPath, myResult, offResult, bsResult, wahResult, conResult);    
     }
-}
+
+    private void saveSizeToCSV(String zipPath, double myR, double offR, double bs, double wah, double con) {
+        String outputFilePath = "results/real_data_size_results.csv";
+        try (FileWriter fw = new FileWriter(outputFilePath, true)) {
+            File f = new File(outputFilePath);
+            // Scrive l'intestazione solo se il file è nuovo
+            if (f.length() == 0) {
+                fw.write("dataset,my_roaring,official_roaring,bitset,wah,concise\n");
+            }
+            String line = String.format(Locale.US, "%s,%.2f,%.2f,%.2f,%.2f,%.2f\n", 
+                                        zipPath, myR, offR, bs, wah, con);
+            fw.write(line);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
 
     /* === BENCHMARK DI PRESTAZIONE (AND) === */
     // Esegue intersezioni successive tra bitmap adiacenti nella lista

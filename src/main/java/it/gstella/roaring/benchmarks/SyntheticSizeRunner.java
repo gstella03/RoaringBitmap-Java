@@ -8,7 +8,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.util.Locale;
 
-public class SizeBenchmarkRunner {
+public class SyntheticSizeRunner {
 
     public static void main(String[] args) throws IOException {
         int cardinality = 100000;
@@ -17,13 +17,14 @@ public class SizeBenchmarkRunner {
             0.015625, 0.03125, 0.0625, 0.125, 0.25, 0.5
         };
         
-        // Ampliato per includere le nuove distribuzioni che evidenziano l'RLE
         String[] distributions = {"uniform", "beta", "clustered_runs"};
 
-        System.out.println("Avvio calcolo compressione (Bits/Int) con ottimizzazione RLE...");
+        System.out.println("Starting compression (Bits/Int) calculation with RLE optimization...");
         
-        try (FileWriter writer = new FileWriter("compression_results_optimized.csv")) {
-            writer.write("distribution,density,cardinality,bitset_bitsPerInt,roaring_my_optimized_BPI,roaring_official_BPI,wah_bitsPerInt,concise_BPI\n");
+        String outputFilePath = "results/synthetic_size_results.csv";
+
+        try (FileWriter writer = new FileWriter(outputFilePath)) {
+            writer.write("distribution,density,cardinality,bitset_BPI,my_roaring_BPI,roaring_official_BPI,wah_BPI,concise_BPI\n");
 
             for (String dist : distributions) {
                 for (double d : densities) {
@@ -75,6 +76,6 @@ public class SizeBenchmarkRunner {
                 }
             }
         }
-        System.out.println("Risultati salvati in compression_results_optimized.csv");
+        System.out.println("Results saved to " + outputFilePath);
     }
 }

@@ -1,6 +1,8 @@
 package it.gstella.roaring.benchmarks;
 
 import com.googlecode.javaewah.EWAHCompressedBitmap;
+
+import org.apache.druid.extendedset.intset.ConciseSet;
 import it.gstella.roaring.RoaringBitmap;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -22,10 +24,12 @@ public class RealDataSizeRunner {
             "datasets/census-income.zip"
         };
 
-        System.out.println("Avvio calcolo compressione su Dataset Reali (Bits/Item)...");
         
-        try (FileWriter writer = new FileWriter("real_data_compression_results.csv")) {
-            writer.write("dataset,cardinality,bitset_bitsPerItem,roaring_my_bitsPerItem,roaring_official_bitsPerItem,wah_bitsPerItem\n");
+        String outputFilePath = "results/real_data_size_results.csv";
+        System.out.println("Starting real data compression (Bits/Item) calculation with RLE optimization...");
+        
+        try (FileWriter writer = new FileWriter(outputFilePath)) {
+            writer.write("dataset,cardinality,bitset_BPI,my_roaring_BPI,roaring_official_BPI,wah_BPI,concise_BPI\n");
 
             for (String path : datasets) {
                 System.out.println("Elaborazione: " + path);
@@ -39,12 +43,14 @@ public class RealDataSizeRunner {
                 org.roaringbitmap.RoaringBitmap officialRoaring = new org.roaringbitmap.RoaringBitmap();
                 BitSet bitset = new BitSet();
                 EWAHCompressedBitmap ewah = new EWAHCompressedBitmap();
+                ConciseSet con = new ConciseSet();
 
                 for (int v : data) {
                     myRoaring.add(v);
                     officialRoaring.add(v);
                     bitset.set(v);
                     ewah.set(v);
+                    con.add(v);
                 }
 
                 // 3. Ottimizzazione (Essenziale per i RunContainer su Wikileaks)
@@ -58,16 +64,18 @@ public class RealDataSizeRunner {
                 double myRoaringBPI = (myRoaring.getSerializedSizeInBytes() * 8.0) / n;
                 double officialBPI = (officialRoaring.getSizeInBytes() * 8.0) / n;
                 double wahBPI = (ewah.sizeInBytes() * 8.0) / n;
+                double conciseBPI = (con.getWords().length * 4 * 8.0) / n;
+
 
                 // 5. Scrittura Risultati
                 String datasetName = path.substring(path.lastIndexOf("/") + 1).replace(".zip", "");
-                String line = String.format(Locale.US, "%s,%d,%.3f,%.3f,%.3f,%.3f\n", 
-                                datasetName, n, bitsetBPI, myRoaringBPI, officialBPI, wahBPI);
+                String line = String.format(Locale.US, "%s,%d,%.3f,%.3f,%.3f,%.3f,%.3f\n", 
+                                datasetName, n, bitsetBPI, myRoaringBPI, officialBPI, wahBPI, conciseBPI);
                 
                 writer.write(line);
                 System.out.print(line);
             }
         }
-        System.out.println("Risultati salvati in real_data_compression_results.csv");
+        System.out.println("Results saved to " + outputFilePath);
     }
 }

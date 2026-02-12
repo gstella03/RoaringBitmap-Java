@@ -17,11 +17,10 @@ public class DatasetGenerator {
      * @return A sorted array of primitive integers ready for benchmarking.
      */
     public static int[] generate(int n, double density, String distribution) {
-        long maxRange = (long) (n / density); 
         
         switch (distribution.toLowerCase()) {
             case "clustered_runs":
-                return generateWithRuns(n, maxRange);
+                return generateClusteredOptimized(n, density, 80);
             default:
                 return generateStandard(n, density, distribution);
         }
@@ -58,25 +57,41 @@ public class DatasetGenerator {
      * Specifically designed to test RLE optimization effectiveness compared 
      * to standard ArrayContainers or BitmapContainers.
      */
-    private static int[] generateWithRuns(int n, long maxRange) {
-        TreeSet<Integer> set = new TreeSet<>();
-        // Define number of runs and their length to simulate clustered data.
-        int numRuns = n / 100; // Approximately 1% of points act as run starts.
-        int runLength = 80;    // Each run covers 80 consecutive integers.
+    /**
+ * Versione ottimizzata per benchmark massivi.
+ * Riduce l'uso della memoria e permette un controllo granulare sulle "run".
+ */
+    public static int[] generateClusteredOptimized(int n, double density, int avgRunLength) {
+        long maxRange = (long) (n / density);
+        int[] data = new int[n];
+        int count = 0;
 
-        for (int i = 0; i < numRuns && set.size() < n; i++) {
-            int startValue = RAND.nextInt((int) Math.max(1, maxRange - runLength));
-            for (int j = 0; j < runLength && set.size() < n; j++) {
-                set.add(startValue + j);
+        // 1. Generazione dei Cluster (Runs)
+        // Distribuiamo circa l'80% dei punti in run per testare la compressione RLE
+        int targetClustered = (int) (n * 0.8);
+        
+        while (count < targetClustered) {
+            // Scegliamo un punto di inizio casuale nell'universo
+            int start = RAND.nextInt((int) Math.max(1, maxRange - avgRunLength));
+            // Lunghezza variabile della run attorno alla media fornita
+            int currentRunLength = avgRunLength / 2 + RAND.nextInt(avgRunLength);
+            
+            for (int i = 0; i < currentRunLength && count < targetClustered; i++) {
+                data[count++] = start + i;
             }
         }
 
-        // Fill remaining cardinality with uniform distribution to reach target 'n'.
-        while (set.size() < n) {
-            set.add(RAND.nextInt((int) maxRange));
+        // 2. Riempimento Uniforme
+        // Il restante 20% viene sparso per simulare rumore o dati non clusterizzati
+        while (count < n) {
+            data[count++] = RAND.nextInt((int) maxRange);
         }
-        return set.stream().mapToInt(Integer::intValue).toArray();
+
+        Arrays.sort(data);
+        return data;
     }
+
+
 
 
 }

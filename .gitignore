@@ -25,9 +25,7 @@ __pycache__/
 .settings/
 
 # --- Risultati Benchmark ---
-# risultati_benchmark.csv
-# risultati_real_data.csv
-# results.csv
+results/
 
 # --- Sistema ---
 .DS_Store

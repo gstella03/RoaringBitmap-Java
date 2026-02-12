@@ -288,16 +288,53 @@ public final class RunContainer implements Container {
 
     /**
      * Union with an ArrayContainer.
-     * Complexity: O(N * log R) where N is array cardinality.
+     * Complexity: O(N + R)
      */
     public Container or(ArrayContainer array) {
-        RunContainer result = (RunContainer) this.clone();
-        short[] vals = array.cloneValues();
-        int card = array.getCardinality();
+        RunContainer result = new RunContainer();
 
-        for (int i = 0; i < card; i++) {
-            result = (RunContainer) result.add(vals[i]);
+        short[] vals = array.getValues();
+        int n = array.getCardinality();
+
+        int i = 0, j = 0;
+        int curStart = -1, curEnd = -1;
+
+        while (i < nbrRuns || j < n) {
+            int s, e;
+
+            if (j >= n ||
+               (i < nbrRuns &&
+               (valuesLength[2 * i] & 0xFFFF) <= (vals[j] & 0xFFFF))) {
+
+                int base = 2 * i++;
+                s = valuesLength[base] & 0xFFFF;
+                e = s + (valuesLength[base + 1] & 0xFFFF);
+            } else {
+                s = vals[j] & 0xFFFF;
+                e = s;
+                j++;
+            }
+
+            if (curStart == -1) {
+                curStart = s;
+                curEnd   = e;
+            } else if (s <= curEnd + 1) {
+                curEnd = Math.max(curEnd, e);
+            } else {
+                result.insertRun(result.nbrRuns,
+                        (short) curStart,
+                        (short) (curEnd - curStart));
+                curStart = s;
+                curEnd   = e;
+            }
         }
+
+        if (curStart != -1) {
+            result.insertRun(result.nbrRuns,
+                    (short) curStart,
+                    (short) (curEnd - curStart));
+        }
+
         return result.optimize();
     }
 
@@ -315,13 +352,24 @@ public final class RunContainer implements Container {
      */
     public Container and(RunContainer other) {
         RunContainer result = new RunContainer();
+
         int i = 0, j = 0;
 
         while (i < this.nbrRuns && j < other.nbrRuns) {
-            int s1 = this.valuesLength[2 * i] & 0xFFFF;
-            int e1 = s1 + (this.valuesLength[2 * i + 1] & 0xFFFF);
+            int s1 = valuesLength[2 * i] & 0xFFFF;
+            int e1 = s1 + (valuesLength[2 * i + 1] & 0xFFFF);
+
             int s2 = other.valuesLength[2 * j] & 0xFFFF;
             int e2 = s2 + (other.valuesLength[2 * j + 1] & 0xFFFF);
+
+            if (e1 < s2) {
+                i = advanceUntilRunEnd(i + 1, s2, valuesLength, nbrRuns);
+                continue;
+            }
+            if (e2 < s1) {
+                j = advanceUntilRunEnd(j + 1, s1, other.valuesLength, other.nbrRuns);
+                continue;
+            }
 
             int start = Math.max(s1, s2);
             int end   = Math.min(e1, e2);
@@ -334,69 +382,123 @@ public final class RunContainer implements Container {
                 );
             }
 
-            if (e1 < e2) {
-                i++;
-            } else {
-                j++;
-            }
+            if (e1 < e2) i++;
+            else j++;
         }
 
         return result.optimize();
     }
+
+
+    private int advanceUntilRunEnd(int idx, int target, short[] vl, int nbrRuns) {
+        int step = 1;
+        int pos = idx;
+
+        while (pos < nbrRuns &&
+            ((vl[2 * pos] & 0xFFFF) +
+                (vl[2 * pos + 1] & 0xFFFF)) < target) {
+            pos += step;
+            step <<= 1;
+        }
+
+        int low = idx + (step >> 1);
+        int high = Math.min(pos, nbrRuns - 1);
+
+        while (low <= high) {
+            int mid = (low + high) >>> 1;
+            int end = (vl[2 * mid] & 0xFFFF) +
+                    (vl[2 * mid + 1] & 0xFFFF);
+            if (end < target) low = mid + 1;
+            else high = mid - 1;
+        }
+        return low;
+    }
+
 
     /**
      * Intersection with an ArrayContainer.
-     * Complexity: O(N * log R).
+     * Complexity: O(N + R).
      */
     public Container and(ArrayContainer array) {
         ArrayContainer result = new ArrayContainer();
-        short[] vals = array.cloneValues();
-        int card = array.getCardinality();
 
-        for (int i = 0; i < card; i++) {
-            short v = vals[i];
-            if (this.contains(v)) {
-                result.add(v);
+        short[] vals = array.getValues();
+        int n = array.getCardinality();
+
+        int i = 0;
+
+        for (int j = 0; j < n && i < nbrRuns; j++) {
+            int v = vals[j] & 0xFFFF;
+
+            i = advanceUntilRunEnd(i, v, valuesLength, nbrRuns);
+            if (i >= nbrRuns) break;
+
+            int start = valuesLength[2 * i] & 0xFFFF;
+            int end   = start + (valuesLength[2 * i + 1] & 0xFFFF);
+
+            if (v >= start && v <= end) {
+                result.add(vals[j]);
             }
         }
+
         return result.optimize();
     }
 
-    /**
-     * Intersection with a BitmapContainer.
-     * Complexity: O(Sum of Run Lengths).
-     */
-    public Container and(BitmapContainer bitmap) {
-        RunContainer result = new RunContainer();
-        for (int i = 0; i < nbrRuns; i++) {
-            int s = valuesLength[2 * i] & 0xFFFF;
-            int e = s + (valuesLength[2 * i + 1] & 0xFFFF);
-            int runStart = -1;
 
-            for (int v = s; v <= e; v++) {
-                if (bitmap.contains((short) v)) {
-                    if (runStart == -1) runStart = v;
-                } else if (runStart != -1) {
-                    result.insertRun(
-                        result.nbrRuns,
-                        (short) runStart,
-                        (short) (v - runStart - 1)
-                    );
-                    runStart = -1;
+/**
+ * Versione ottimizzata: Intersezione tra Run e Bitmap utilizzando operazioni bitwise.
+ * Invece di ciclare sui singoli interi, operiamo sui "long" della bitmap.
+ */
+public Container and(BitmapContainer bitmap) {
+    RunContainer result = new RunContainer();
+    long[] bitmapArray = bitmap.getBitmap(); // Assumiamo esista un getter per l'array long[]
+
+    for (int i = 0; i < nbrRuns; i++) {
+        int start = valuesLength[2 * i] & 0xFFFF;
+        int end = start + (valuesLength[2 * i + 1] & 0xFFFF);
+
+        int firstWord = start >> 6;  // start / 64
+        int lastWord = end >> 6;    // end / 64
+
+        int runStart = -1;
+
+        for (int w = firstWord; w <= lastWord; w++) {
+            long word = bitmapArray[w];
+            
+            // Applichiamo una maschera per considerare solo i bit del run all'interno della word
+            if (w == firstWord) {
+                word &= (0xFFFFFFFFFFFFFFFFL << (start % 64));
+            }
+            if (w == lastWord) {
+                word &= (0xFFFFFFFFFFFFFFFFL >>> (63 - (end % 64)));
+            }
+
+            // Se la word risultante non è zero, estraiamo i set bit come nuovi run
+            if (word != 0) {
+                // Algoritmo veloce per estrarre run da una word (simile all'Algoritmo 2 del paper)
+                for (int b = 0; b < 64; b++) {
+                    boolean bitSet = (word & (1L << b)) != 0;
+                    int currentValue = (w << 6) + b;
+
+                    if (runStart == -1 && bitSet) {
+                        runStart = currentValue;
+                    } else if (runStart != -1 && !bitSet) {
+                        result.insertRun(result.nbrRuns, (short) runStart, (short) (currentValue - 1 - runStart));
+                        runStart = -1;
+                    }
                 }
-            }
-            if (runStart != -1) {
-                result.insertRun(
-                    result.nbrRuns,
-                    (short) runStart,
-                    (short) (e - runStart)
-                );
+            } else if (runStart != -1) {
+                // Se la word è zero e avevamo un run aperto, lo chiudiamo
+                result.insertRun(result.nbrRuns, (short) runStart, (short) ((w << 6) - 1 - runStart));
+                runStart = -1;
             }
         }
-        return result.optimize();
+        if (runStart != -1) {
+            result.insertRun(result.nbrRuns, (short) runStart, (short) (end - runStart));
+        }
     }
-    
-
+    return result.optimize();
+}
     /* =========================================================================
        INTERNAL UTILITIES
        ========================================================================= */

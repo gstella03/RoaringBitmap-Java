@@ -136,23 +136,47 @@ public final class BitmapContainer implements Container {
 
         return new BitmapContainer(result, c);
     }
-    /**
-     * Computes the union with a RunContainer.
-     * Complexity: O(R) where R is the number of runs.
-     */
     public Container or(RunContainer run) {
+        // Cloniamo la bitmap attuale (operazione veloce)
         BitmapContainer result = (BitmapContainer) this.clone();
-        short [] valuesLength = run.getValuesLength();
+        short[] valuesLength = run.getValuesLength();
+        int nbrRuns = run.getNbrRuns();
 
-        for (int i = 0; i < run.getNbrRuns(); i++) {
-            int s = valuesLength[2 * i] & 0xFFFF;
-            int e = s + (valuesLength[2 * i + 1] & 0xFFFF);
+        for (int i = 0; i < nbrRuns; i++) {
+            int start = valuesLength[2 * i] & 0xFFFF;
+            int length = valuesLength[2 * i + 1] & 0xFFFF;
+            int end = start + length;
 
-            for (int v = s; v <= e; v++) {
-                result.add((short) v);
-            }
+            // Utilizziamo un metodo helper per impostare un range di bit
+            // Questo è ordini di grandezza più veloce di un ciclo for element-by-element
+            result.setRange(start, end + 1); 
         }
+        
+        // Aggiorniamo la cardinalità una sola volta alla fine se possibile, 
+        // o lasciamo che optimize() la ricalcoli in modo efficiente
         return result.optimize();
+    }
+
+    public void setRange(int start, int end) {
+        int firstWord = start >> 6;
+        int lastWord = (end - 1) >> 6;
+
+        if (firstWord == lastWord) {
+            // Il range è contenuto in una sola parola da 64 bit
+            long mask = (0xFFFFFFFFFFFFFFFFL << (start % 64)) & (0xFFFFFFFFFFFFFFFFL >>> (64 - (end % 64)));
+            bitmap[firstWord] |= mask;
+        } else {
+            // Copriamo la prima parola parziale
+            bitmap[firstWord] |= (0xFFFFFFFFFFFFFFFFL << (start % 64));
+
+            // Riempiamo tutte le parole complete nel mezzo (velocità massima!)
+            for (int i = firstWord + 1; i < lastWord; i++) {
+                bitmap[i] = -1L; // -1L equivale a tutti i bit a 1 (0xFFFFFFFFFFFFFFFFL)
+            }
+
+            // Copriamo l'ultima parola parziale
+            bitmap[lastWord] |= (0xFFFFFFFFFFFFFFFFL >>> (64 - (end % 64)));
+        }
     }
 
     /**

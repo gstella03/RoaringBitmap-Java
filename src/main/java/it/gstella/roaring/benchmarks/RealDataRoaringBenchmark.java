@@ -80,6 +80,8 @@ public class RealDataRoaringBenchmark {
 
                 // Ottimizzazione RLE fondamentale per i risultati del paper
                 m.runOptimize();
+                o.runOptimize();
+                o.trim();
 
                 myBitmaps.add(m);
                 officialBitmaps.add(o);
